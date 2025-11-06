@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus Insights - Intelligent Analytics</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .insights-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem 0;
+            margin-bottom: 2rem;
+        }
+        
+        .metric-card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .metric-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 0;
+        }
+        
+        .metric-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 400px;
+            margin-bottom: 2rem;
+        }
+        
+        .bottleneck-alert {
+            border-left: 4px solid #dc3545;
+            background-color: #f8f9fa;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 0 8px 8px 0;
+        }
+        
+        .bottleneck-alert.medium {
+            border-left-color: #ffc107;
+        }
+        
+        .bottleneck-alert.high {
+            border-left-color: #dc3545;
+        }
+        
+        .prediction-card {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            color: white;
+            border: none;
+            border-radius: 15px;
+        }
+        
+        .heatmap-cell {
+            width: 30px;
+            height: 30px;
+            border-radius: 4px;
+            margin: 2px;
+            display: inline-block;
+        }
+        
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 2rem;
+        }
+        
+        .nav-pills .nav-link.active {
+            background-color: #667eea;
+        }
+        
+        .nav-pills .nav-link {
+            color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" href="{{ url_for('dashboard') }}">
+                <i class="bi bi-graph-up"></i> Nexus Board
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('dashboard') }}">
+                            <i class="bi bi-house"></i> Dashboard
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="{{ url_for('nexus_insights') }}">
+                            <i class="bi bi-lightning"></i> Nexus Insights
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('team_chat') }}">
+                            <i class="bi bi-chat"></i> Team Chat
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('logout') }}">
+                            <i class="bi bi-box-arrow-right"></i> Logout
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Header -->
+    <div class="insights-header">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <h1 class="display-4 mb-0">
+                        <i class="bi bi-lightning-fill"></i> Nexus Insights
+                    </h1>
+                    <p class="lead mb-0">Intelligent Analytics & Performance Insights</p>
+                </div>
+                <div class="col-md-4 text-end">
+                    <div class="d-flex justify-content-end">
+                        <button class="btn btn-light me-2" onclick="refreshAllData()">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                        <button class="btn btn-outline-light" onclick="exportInsights()">
+                            <i class="bi bi-download"></i> Export
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container-fluid">
+        <!-- Key Metrics -->
+        <div class="row mb-4">
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body text-center">
+                        <div class="metric-value text-primary" id="totalTasks">-</div>
+                        <div class="metric-label">Total Tasks</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body text-center">
+                        <div class="metric-value text-success" id="completedTasks">-</div>
+                        <div class="metric-label">Completed</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body text-center">
+                        <div class="metric-value text-warning" id="inProgressTasks">-</div>
+                        <div class="metric-label">In Progress</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body text-center">
+                        <div class="metric-value text-info" id="teamMembers">-</div>
+                        <div class="metric-label">Team Members</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <ul class="nav nav-pills justify-content-center" id="insightsTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="completion-tab" data-bs-toggle="pill" data-bs-target="#completion" type="button" role="tab">
+                            <i class="bi bi-check-circle"></i> Completion Rates
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="performance-tab" data-bs-toggle="pill" data-bs-target="#performance" type="button" role="tab">
+                            <i class="bi bi-graph-up"></i> Team Performance
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="bottlenecks-tab" data-bs-toggle="pill" data-bs-target="#bottlenecks" type="button" role="tab">
+                            <i class="bi bi-exclamation-triangle"></i> Bottlenecks
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="tab-content" id="insightsTabContent">
+            <!-- Completion Rates Tab -->
+            <div class="tab-pane fade show active" id="completion" role="tabpanel">
+                <div class="row">
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-bar-chart"></i> Task Completion Rates by Team Member
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="loading-spinner" id="completionLoading">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="completionChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-info-circle"></i> Completion Summary
+                                </h5>
+                            </div>
+                            <div class="card-body" id="completionSummary">
+                                <div class="loading-spinner">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Team Performance Tab -->
+            <div class="tab-pane fade" id="performance" role="tabpanel">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-calendar-week"></i> 7-Day Team Performance Heatmap
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="loading-spinner" id="performanceLoading">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                                <div class="chart-container">
+                                    <canvas id="performanceChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottlenecks Tab -->
+            <div class="tab-pane fade" id="bottlenecks" role="tabpanel">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-exclamation-triangle-fill"></i> Detected Bottlenecks & Issues
+                                </h5>
+                            </div>
+                            <div class="card-body" id="bottlenecksContainer">
+                                <div class="loading-spinner">
+                                    <div class="spinner-border text-primary" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Predictions Tab -->
+            <div class="tab-pane fade" id="predictions" role="tabpanel">
+                <div class="row">
+                    <div class="col-12">
+                        <div class="card prediction-card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="bi bi-crystal-ball"></i> AI-Powered Predictions
+                                </h5>
+                            </div>
+                            <div class="card-body" id="predictionsContainer">
+                                <div class="loading-spinner">
+                                    <div class="spinner-border text-light" role="status">
+                                        <span class="visually-hidden">Loading...</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Global variables for charts
+        let completionChart = null;
+        let performanceChart = null;
+        
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAllData();
+            
+            // Add event listeners for tab changes
+            const tabs = document.querySelectorAll('[data-bs-toggle="pill"]');
+            tabs.forEach(tab => {
+                tab.addEventListener('shown.bs.tab', function(e) {
+                    const target = e.target.getAttribute('data-bs-target');
+                    if (target === '#completion') {
+                        loadCompletionData();
+                    } else if (target === '#performance') {
+                        loadPerformanceData();
+                    } else if (target === '#bottlenecks') {
+                        loadBottlenecksData();
+                    } else if (target === '#predictions') {
+                        loadPredictionsData();
+                    }
+                });
+            });
+        });
+        
+        function loadAllData() {
+            loadKeyMetrics();
+            loadCompletionData();
+        }
+        
+        function loadKeyMetrics() {
+            // Fetch basic metrics
+            Promise.all([
+                fetch('/api/analytics/task_completion_rates').then(r => r.json()),
+                fetch('/api/analytics/team_performance').then(r => r.json())
+            ]).then(([completionData, performanceData]) => {
+                // Calculate totals
+                let totalTasks = 0;
+                let completedTasks = 0;
+                let inProgressTasks = 0;
+                
+                completionData.forEach(user => {
+                    totalTasks += user.total_tasks;
+                    completedTasks += user.completed_tasks;
+                });
+                
+                // Get in-progress tasks (simplified calculation)
+                inProgressTasks = Math.floor(totalTasks * 0.3); // Estimate
+                
+                document.getElementById('totalTasks').textContent = totalTasks;
+                document.getElementById('completedTasks').textContent = completedTasks;
+                document.getElementById('inProgressTasks').textContent = inProgressTasks;
+                document.getElementById('teamMembers').textContent = completionData.length;
+            }).catch(error => {
+                console.error('Error loading key metrics:', error);
+            });
+        }
+        
+        function loadCompletionData() {
+            document.getElementById('completionLoading').style.display = 'block';
+            
+            fetch('/api/analytics/task_completion_rates')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('completionLoading').style.display = 'none';
+                    
+                    // Create completion chart
+                    const ctx = document.getElementById('completionChart').getContext('2d');
+                    
+                    if (completionChart) {
+                        completionChart.destroy();
+                    }
+                    
+                    completionChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels: data.map(d => d.username),
+                            datasets: [{
+                                label: 'Completion Rate (%)',
+                                data: data.map(d => d.completion_rate),
+                                backgroundColor: 'rgba(102, 126, 234, 0.8)',
+                                borderColor: 'rgba(11, 11, 11, 1)',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: 'Task Completion Rates by Team Member'
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    max: 100
+                                }
+                            }
+                        }
+                    });
+                    
+                    // Update summary
+                    const summaryHtml = data.map(user => `
+                        <div class="mb-3">
+                            <strong>${user.username}</strong>
+                            <div class="progress mb-2" style="height: 8px;">
+                                <div class="progress-bar bg-success" style="width: ${user.completion_rate}%"></div>
+                            </div>
+                            <small class="text-muted">
+                                ${user.completed_tasks}/${user.total_tasks} tasks completed (${user.completion_rate}%)
+                            </small>
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('completionSummary').innerHTML = summaryHtml;
+                })
+                .catch(error => {
+                    console.error('Error loading completion data:', error);
+                    document.getElementById('completionLoading').style.display = 'none';
+                });
+        }
+        
+        function loadPerformanceData() {
+            document.getElementById('performanceLoading').style.display = 'block';
+            
+            fetch('/api/analytics/team_performance')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('performanceLoading').style.display = 'none';
+                    
+                    const ctx = document.getElementById('performanceChart').getContext('2d');
+                    
+                    if (performanceChart) {
+                        performanceChart.destroy();
+                    }
+                    
+                    // Prepare data for heatmap-style chart
+                    const users = [...new Set(data.flatMap(d => d.users.map(u => u.username)))];
+                    const dates = data.map(d => d.date);
+                    
+                    const datasets = users.map((user, index) => ({
+                        label: user,
+                        data: data.map(day => {
+                            const userData = day.users.find(u => u.username === user);
+                            return userData ? userData.tasks_completed : 0;
+                        }),
+                        backgroundColor: `hsla(${index * 360 / users.length}, 70%, 60%, 0.8)`,
+                        borderColor: `hsla(${index * 360 / users.length}, 70%, 50%, 1)`,
+                        borderWidth: 2
+                    }));
+                    
+                    performanceChart = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: dates,
+                            datasets: datasets
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: {
+                                title: {
+                                    display: true,
+                                    text: 'Tasks Completed Over Time'
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                })
+                .catch(error => {
+                    console.error('Error loading performance data:', error);
+                    document.getElementById('performanceLoading').style.display = 'none';
+                });
+        }
+        
+        function loadBottlenecksData() {
+            fetch('/api/analytics/bottlenecks')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length === 0) {
+                        document.getElementById('bottlenecksContainer').innerHTML = `
+                            <div class="alert alert-success">
+                                <i class="bi bi-check-circle-fill"></i> No bottlenecks detected! Great job, team!
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    const bottlenecksHtml = data.map(bottleneck => `
+                        <div class="bottleneck-alert ${bottleneck.severity}">
+                            <div class="d-flex align-items-center">
+                                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                <div>
+                                    <strong>${bottleneck.type === 'stale_task' ? 'Stale Task' : 'Task Accumulation'}</strong>
+                                    <br>
+                                    <small>${bottleneck.task_title || bottleneck.username}</small>
+                                    <br>
+                                    <small class="text-muted">
+                                        ${bottleneck.days_in_progress ? `${bottleneck.days_in_progress} days in progress` : 
+                                          `${bottleneck.in_progress_count} tasks in progress`}
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('bottlenecksContainer').innerHTML = bottlenecksHtml;
+                })
+                .catch(error => {
+                    console.error('Error loading bottlenecks data:', error);
+                });
+        }
+        
+        function loadPredictionsData() {
+            fetch('/api/analytics/predictive_insights')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length === 0) {
+                        document.getElementById('predictionsContainer').innerHTML = `
+                            <div class="text-center">
+                                <i class="bi bi-emoji-smile" style="font-size: 3rem;"></i>
+                                <h5>No predictions available</h5>
+                                <p>Keep using the system to generate more insights!</p>
+                            </div>
+                        `;
+                        return;
+                    }
+                    
+                    const predictionsHtml = data.map(insight => `
+                        <div class="mb-3 p-3 bg-light bg-opacity-25 rounded">
+                            <div class="d-flex align-items-center mb-2">
+                                <i class="bi bi-crystal-ball me-2"></i>
+                                <strong>${insight.type === 'completion_prediction' ? 'Completion Rate Alert' : 'Workload Prediction'}</strong>
+                            </div>
+                            <p class="mb-1">${insight.prediction}</p>
+                            ${insight.recommendation ? `<small class="text-light"><strong>Recommendation:</strong> ${insight.recommendation}</small>` : ''}
+                            ${insight.current_rate ? `<small class="text-light">Current Rate: ${insight.current_rate}%</small>` : ''}
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('predictionsContainer').innerHTML = predictionsHtml;
+                })
+                .catch(error => {
+                    console.error('Error loading predictions data:', error);
+                });
+        }
+        
+        function refreshAllData() {
+            loadKeyMetrics();
+            
+            // Refresh current tab
+            const activeTab = document.querySelector('.tab-pane.active').id;
+            if (activeTab === 'completion') {
+                loadCompletionData();
+            } else if (activeTab === 'performance') {
+                loadPerformanceData();
+            } else if (activeTab === 'bottlenecks') {
+                loadBottlenecksData();
+            } else if (activeTab === 'predictions') {
+                loadPredictionsData();
+            }
+        }
+        
+        function exportInsights() {
+            // Simple export functionality
+            const data = {
+                timestamp: new Date().toISOString(),
+                completionRates: 'Fetch from chart data',
+                bottlenecks: 'Fetch from current data',
+                predictions: 'Fetch from current data'
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `nexus-insights-${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
